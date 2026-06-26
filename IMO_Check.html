@@ -2,11 +2,10 @@
 <html lang="de">
 <head>
     <meta charset="UTF-8">
-    <!-- viewport-fit=cover aktiviert Safe-Area für Notch & Home-Indicator (iPhone X+) -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>IMO Check – EU-Schiffssanktionsprüfung</title>
 
-    <!-- PWA / Home-Screen-Unterstützung -->
+    <!-- PWA / Home-Screen -->
     <meta name="application-name"                content="IMO Check">
     <meta name="apple-mobile-web-app-capable"    content="yes">
     <meta name="apple-mobile-web-app-title"      content="IMO Check">
@@ -14,399 +13,300 @@
     <meta name="mobile-web-app-capable"          content="yes">
     <meta name="theme-color"                     content="#0a2540">
 
-    <!-- SEO -->
-    <meta name="description" content="EU-Schiffssanktionsprüfung: IMO-Nummer eingeben und sofort prüfen, ob ein Schiff auf der EU-Sanktionsliste (Anhang XLII, Verordnung 833/2014) steht.">
-
     <style>
-        /* ════════════════════════════════════════
-           Design-Token
-        ════════════════════════════════════════ */
         :root {
-            --navy:     #0a2540;
-            --ocean:    #1565c0;
-            --mid:      #1976d2;
-            --sky:      #039be5;
-            --card-bg:  rgba(255,255,255,0.97);
-            --border:   #cfd8dc;
-            --shadow:   0 20px 70px rgba(0,0,0,0.28);
-            --radius-card: 26px;
-            --touch-min: 48px;   /* komfortables Touch-Ziel */
+            --navy:   #0a2540;
+            --ocean:  #1565c0;
+            --card:   rgba(255,255,255,0.97);
+            --border: #cfd8dc;
+            --touch:  50px;
         }
-
-        /* ════════════════════════════════════════
-           Reset & Base
-        ════════════════════════════════════════ */
         *, *::before, *::after {
-            margin: 0; padding: 0; box-sizing: border-box;
+            margin:0; padding:0; box-sizing:border-box;
             -webkit-tap-highlight-color: transparent;
         }
         html { scroll-behavior: smooth; }
-
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: linear-gradient(175deg, #0a2540 0%, #1565c0 42%, #039be5 78%, #4fc3f7 100%);
             min-height: 100vh;
             overflow-x: hidden;
-            /* skaliert Schriftgröße sanft mit der Viewport-Breite */
             font-size: clamp(14px, 2.2vw, 16px);
         }
+        input, textarea { font-size: max(16px, 1em); }
 
-        /* Kein Autozoom bei Input-Fokus auf iOS */
-        input, textarea, select { font-size: max(16px, 1em); }
-
-        /* ════════════════════════════════════════
-           Ozean-Hintergrund (Wellen + Blasen)
-        ════════════════════════════════════════ */
-        .ocean-bg {
-            position: fixed; inset: 0; z-index: 0; pointer-events: none;
-        }
-        .wave {
-            position: absolute; bottom: 0; left: 0;
-            width: 200%; height: 200px;
-        }
-        .wave-1 { fill: rgba(255,255,255,0.06); animation: waveScroll 12s linear infinite; }
-        .wave-2 { fill: rgba(255,255,255,0.04); animation: waveScroll 18s linear infinite reverse; bottom: 16px; }
-        .wave-3 { fill: rgba(255,255,255,0.03); animation: waveScroll 24s linear infinite; bottom: 32px; }
-        @keyframes waveScroll {
-            0%   { transform: translateX(0); }
-            100% { transform: translateX(-50%); }
-        }
-
-        .bubbles { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+        /* ── Ozean-Hintergrund ── */
+        .ocean-bg { position:fixed; inset:0; z-index:0; pointer-events:none; }
+        .wave { position:absolute; bottom:0; left:0; width:200%; height:200px; }
+        .wave-1 { fill:rgba(255,255,255,0.06); animation:waveScroll 12s linear infinite; }
+        .wave-2 { fill:rgba(255,255,255,0.04); animation:waveScroll 18s linear infinite reverse; bottom:16px; }
+        .wave-3 { fill:rgba(255,255,255,0.03); animation:waveScroll 24s linear infinite; bottom:32px; }
+        @keyframes waveScroll { to { transform: translateX(-50%); } }
+        .bubbles { position:fixed; inset:0; z-index:0; pointer-events:none; }
         .bubble {
-            position: absolute; border-radius: 50%;
-            background: rgba(255,255,255,0.06);
-            animation: bubbleRise linear infinite;
+            position:absolute; border-radius:50%;
+            background:rgba(255,255,255,0.06);
+            animation:bubbleRise linear infinite;
         }
         @keyframes bubbleRise {
-            0%   { transform: translateY(100vh) scale(0.5); opacity: 0; }
-            10%  { opacity: 1; }
-            90%  { opacity: 0.4; }
-            100% { transform: translateY(-20vh) scale(1); opacity: 0; }
+            0%   { transform:translateY(100vh) scale(0.5); opacity:0; }
+            10%  { opacity:1; }
+            90%  { opacity:0.4; }
+            100% { transform:translateY(-20vh) scale(1); opacity:0; }
+        }
+        @media (prefers-reduced-motion:reduce) {
+            .wave-1,.wave-2,.wave-3 { animation:none; }
+            .bubble { display:none; }
+            .ship-loader { animation:none; }
         }
 
-        /* Animationen für Nutzer mit Bewegungspräferenz reduzieren */
-        @media (prefers-reduced-motion: reduce) {
-            .wave-1, .wave-2, .wave-3 { animation: none; }
-            .bubble { animation: none; display: none; }
-            .ship-loader { animation: none; }
+        /* ══════════════════════════════════════
+           WICHTIG: Anleitung für Quick-Look /
+           Dateivorschau (kein JavaScript)
+        ══════════════════════════════════════ */
+        .safari-hint {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            border-radius: 16px;
+            padding: 18px 20px;
+            margin-bottom: 18px;
+            text-align: center;
         }
+        .safari-hint h2 { font-size:1.1rem; color:#856404; margin-bottom:8px; }
+        .safari-hint p  { font-size:0.88rem; color:#664d03; line-height:1.6; }
+        .safari-hint .steps {
+            list-style:none; margin-top:10px;
+            text-align:left; display:inline-block;
+        }
+        .safari-hint .steps li {
+            font-size:0.88rem; color:#664d03;
+            padding:3px 0;
+        }
+        /* Wird von JS versteckt, wenn JS läuft */
+        .js-hint-hide { display:block; }
 
-        /* ════════════════════════════════════════
-           Seiten-Layout
-        ════════════════════════════════════════ */
+        /* Wird von JS sichtbar gemacht, wenn JS läuft */
+        .js-show { display:none; }
+
+        /* ── Layout ── */
         .page-wrapper {
-            position: relative; z-index: 1;
-            /* Safe-Area für Notch (iPhone X+) und Home-Indicator */
+            position:relative; z-index:1;
             padding-top: max(48px, env(safe-area-inset-top, 48px));
             padding-bottom: max(100px, calc(80px + env(safe-area-inset-bottom, 0px)));
             padding-left:  max(16px, env(safe-area-inset-left, 16px));
             padding-right: max(16px, env(safe-area-inset-right, 16px));
-            min-height: 100vh;
+            min-height:100vh;
         }
 
-        /* ════════════════════════════════════════
-           Header
-        ════════════════════════════════════════ */
+        /* ── Header ── */
         .header {
-            text-align: center;
-            margin-bottom: 36px;
-            animation: fadeDown 0.55s ease;
+            text-align:center; margin-bottom:32px;
+            animation:fadeDown 0.55s ease;
         }
         @keyframes fadeDown {
-            from { opacity: 0; transform: translateY(-18px); }
-            to   { opacity: 1; transform: translateY(0); }
+            from { opacity:0; transform:translateY(-16px); }
+            to   { opacity:1; transform:translateY(0); }
         }
-
         .header-emblem {
-            width: 88px; height: 88px;
-            margin: 0 auto 16px;
-            background: rgba(255,255,255,0.15);
-            border-radius: 50%;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 44px;
-            box-shadow: 0 8px 28px rgba(0,0,0,0.2), 0 0 0 2px rgba(255,255,255,0.2);
-            backdrop-filter: blur(10px);
+            width:80px; height:80px;
+            margin:0 auto 14px;
+            background:rgba(255,255,255,0.15);
+            border-radius:50%;
+            display:flex; align-items:center; justify-content:center;
+            font-size:40px;
+            box-shadow:0 6px 24px rgba(0,0,0,0.2),0 0 0 2px rgba(255,255,255,0.2);
         }
-
         .header h1 {
-            color: #fff;
-            font-size: clamp(1.85rem, 6vw, 3.2rem);
-            font-weight: 800;
-            letter-spacing: -1px;
-            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
-            line-height: 1.1;
+            color:#fff;
+            font-size:clamp(1.8rem,6vw,3.2rem);
+            font-weight:800; letter-spacing:-1px;
+            text-shadow:0 2px 10px rgba(0,0,0,0.3);
         }
-        .header h1 span { color: #4fc3f7; }
-
+        .header h1 span { color:#4fc3f7; }
         .header-subtitle {
-            color: rgba(255,255,255,0.82);
-            font-size: clamp(0.82rem, 2.5vw, 1rem);
-            margin-top: 8px;
+            color:rgba(255,255,255,0.82);
+            font-size:clamp(0.8rem,2.5vw,1rem);
+            margin-top:8px;
         }
-
         .header-badge {
-            display: inline-flex; align-items: center; gap: 6px;
-            background: rgba(255,255,255,0.15);
-            color: rgba(255,255,255,0.95);
-            padding: 5px 14px;
-            border-radius: 24px;
-            font-size: clamp(0.7rem, 2vw, 0.82rem);
-            font-weight: 600;
-            margin-top: 12px;
-            border: 1px solid rgba(255,255,255,0.25);
-            backdrop-filter: blur(12px);
+            display:inline-flex; align-items:center; gap:6px;
+            background:rgba(255,255,255,0.15);
+            color:rgba(255,255,255,0.95);
+            padding:5px 14px; border-radius:24px;
+            font-size:clamp(0.68rem,1.9vw,0.82rem); font-weight:600;
+            margin-top:12px;
+            border:1px solid rgba(255,255,255,0.25);
         }
 
-        /* ════════════════════════════════════════
-           Haupt-Karte
-        ════════════════════════════════════════ */
+        /* ── Karte ── */
         .main-card {
-            max-width: 700px;
-            margin: 0 auto;
-            background: var(--card-bg);
-            border-radius: var(--radius-card);
-            padding: clamp(22px, 5vw, 48px) clamp(20px, 5vw, 48px);
-            box-shadow: var(--shadow);
-            animation: fadeUp 0.65s ease 0.1s both;
+            max-width:700px; margin:0 auto;
+            background:var(--card);
+            border-radius:26px;
+            padding:clamp(20px,5vw,46px) clamp(18px,5vw,46px);
+            box-shadow:0 20px 70px rgba(0,0,0,0.28);
+            animation:fadeUp 0.65s ease 0.1s both;
         }
         @keyframes fadeUp {
-            from { opacity: 0; transform: translateY(28px); }
-            to   { opacity: 1; transform: translateY(0); }
+            from { opacity:0; transform:translateY(26px); }
+            to   { opacity:1; transform:translateY(0); }
         }
 
-        /* ════════════════════════════════════════
-           Sucheingabe
-        ════════════════════════════════════════ */
+        /* ── Eingabe ── */
         .field-label {
-            display: block;
-            font-size: 0.78rem;
-            font-weight: 700;
-            color: #607d8b;
-            text-transform: uppercase;
-            letter-spacing: 1.2px;
-            margin-bottom: 10px;
+            display:block;
+            font-size:0.78rem; font-weight:700;
+            color:#607d8b; text-transform:uppercase; letter-spacing:1.2px;
+            margin-bottom:10px;
         }
-
-        .input-row {
-            display: flex;
-            gap: 10px;
-        }
-
+        .input-row { display:flex; gap:10px; }
         .imo-input {
-            flex: 1;
-            min-width: 0;
-            /* 16px verhindert iOS-Autozoom bei Fokus */
-            font-size: max(16px, 1.2rem);
-            font-weight: 600;
-            letter-spacing: 3px;
-            color: #1a237e;
-            padding: 0 18px;
-            height: var(--touch-min);
-            border: 2px solid var(--border);
-            border-radius: 14px;
-            background: #f4f8ff;
-            outline: none;
-            transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
-            /* unterbindet doppeltes Tippen = Zoom auf iOS */
-            touch-action: manipulation;
+            flex:1; min-width:0;
+            font-size:max(16px,1.2rem);
+            font-weight:600; letter-spacing:3px; color:#1a237e;
+            padding:0 18px; height:var(--touch);
+            border:2px solid var(--border); border-radius:14px;
+            background:#f4f8ff; outline:none;
+            transition:border-color 0.2s,box-shadow 0.2s,background 0.2s;
+            touch-action:manipulation;
+            -webkit-appearance:none;
         }
-        .imo-input::placeholder {
-            color: #b0bec5; font-weight: 400; letter-spacing: 1px;
-            font-size: max(14px, 1rem);
-        }
-        .imo-input:focus {
-            border-color: var(--ocean);
-            background: #fff;
-            box-shadow: 0 0 0 4px rgba(21,101,192,0.12);
-        }
-        .imo-input.invalid {
-            border-color: #e53935;
-            background: #fff5f5;
-            box-shadow: 0 0 0 4px rgba(229,57,53,0.1);
-        }
+        .imo-input::placeholder { color:#b0bec5; font-weight:400; letter-spacing:1px; font-size:max(14px,1rem); }
+        .imo-input:focus { border-color:var(--ocean); background:#fff; box-shadow:0 0 0 4px rgba(21,101,192,0.12); }
+        .imo-input.invalid { border-color:#e53935; background:#fff5f5; box-shadow:0 0 0 4px rgba(229,57,53,0.1); }
 
         .btn-check {
-            height: var(--touch-min);
-            padding: 0 28px;
-            font-size: 1rem;
-            font-weight: 700;
-            color: #fff;
-            background: linear-gradient(135deg, #0a2540, #1565c0);
-            border: none;
-            border-radius: 14px;
-            cursor: pointer;
-            transition: transform 0.15s, box-shadow 0.15s, background 0.2s;
-            box-shadow: 0 4px 14px rgba(21,101,192,0.4);
-            white-space: nowrap;
-            display: flex; align-items: center; gap: 7px;
-            touch-action: manipulation;
-            flex-shrink: 0;
+            height:var(--touch); padding:0 26px;
+            font-size:1rem; font-weight:700; color:#fff;
+            background:linear-gradient(135deg,#0a2540,#1565c0);
+            border:none; border-radius:14px; cursor:pointer;
+            transition:transform 0.12s,box-shadow 0.12s,background 0.15s,opacity 0.15s;
+            box-shadow:0 4px 14px rgba(21,101,192,0.4);
+            white-space:nowrap;
+            display:flex; align-items:center; gap:7px;
+            touch-action:manipulation; flex-shrink:0;
+            /* Haptisches Feedback auf iOS: "active" zeigt sofort Reaktion */
+            -webkit-tap-highlight-color: rgba(255,255,255,0.2);
         }
-        .btn-check:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 7px 22px rgba(21,101,192,0.5);
-            background: linear-gradient(135deg, #1565c0, #1976d2);
+        .btn-check:active {
+            transform:scale(0.94);
+            box-shadow:0 2px 8px rgba(21,101,192,0.3);
+            background:linear-gradient(135deg,#1565c0,#1976d2);
+            opacity:0.9;
         }
-        .btn-check:active:not(:disabled) { transform: scale(0.97); }
-        .btn-check:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-check:disabled { opacity:0.5; cursor:not-allowed; }
+        .btn-check.loading {
+            background:linear-gradient(135deg,#1565c0,#039be5);
+            animation:btnPulse 1s ease-in-out infinite;
+        }
+        @keyframes btnPulse {
+            0%,100% { opacity:0.85; } 50% { opacity:1; }
+        }
 
         .error-text {
-            color: #c62828;
-            font-size: 0.85rem;
-            margin-top: 9px;
-            display: none;
-            padding-left: 2px;
+            color:#c62828; font-size:0.85rem;
+            margin-top:9px; display:none; padding-left:2px;
         }
 
-        /* ════════════════════════════════════════
-           Trennlinie
-        ════════════════════════════════════════ */
+        /* ── Trennlinie ── */
         .divider {
-            border: none; height: 2px;
-            background: linear-gradient(to right, transparent, #e3eaf6, transparent);
-            margin: 30px 0;
+            border:none; height:2px;
+            background:linear-gradient(to right,transparent,#e3eaf6,transparent);
+            margin:28px 0;
         }
 
-        /* ════════════════════════════════════════
-           Ladeindikator
-        ════════════════════════════════════════ */
-        .loading-section {
-            display: none; text-align: center; padding: 28px 0;
-        }
+        /* ── Ladeindikator ── */
+        .loading-section { display:none; text-align:center; padding:24px 0; }
         .ship-loader {
-            font-size: 2.4rem;
-            display: block; margin-bottom: 12px;
-            animation: sailShip 1.5s ease-in-out infinite;
+            font-size:2.6rem; display:block; margin-bottom:12px;
+            animation:sailShip 1.4s ease-in-out infinite;
         }
         @keyframes sailShip {
-            0%, 100% { transform: translateY(0)  rotate(-2deg); }
-            50%       { transform: translateY(-8px) rotate(2deg);  }
+            0%,100% { transform:translateY(0) rotate(-2deg); }
+            50%      { transform:translateY(-9px) rotate(2deg); }
         }
-        .loading-text { color: #607d8b; font-size: 0.94rem; }
+        .loading-text { color:#607d8b; font-size:0.94rem; font-weight:500; }
 
-        /* ════════════════════════════════════════
-           Ergebnis-Bereich
-        ════════════════════════════════════════ */
-        .result-section {
-            display: none;
-            animation: fadeUp 0.35s ease;
-        }
+        /* ── Ergebnis ── */
+        .result-section { display:none; animation:fadeUp 0.35s ease; }
+        .result-grid { display:flex; gap:30px; align-items:center; }
 
-        .result-grid {
-            display: flex;
-            gap: 32px;
-            align-items: center;
-        }
-
-        /* ── Ampel ── */
+        /* Ampel */
         .tl-housing {
-            flex-shrink: 0;
-            background: #111827;
-            border-radius: 20px;
-            padding: 20px 24px;
-            display: flex; flex-direction: column;
-            gap: 16px; align-items: center;
-            box-shadow: 0 8px 28px rgba(0,0,0,0.45),
-                        inset 0 1px 0 rgba(255,255,255,0.07);
-            border: 2px solid #1f2937;
-            position: relative;
+            flex-shrink:0;
+            background:#111827; border-radius:20px;
+            padding:20px 22px;
+            display:flex; flex-direction:column; gap:16px; align-items:center;
+            box-shadow:0 8px 28px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.07);
+            border:2px solid #1f2937; position:relative;
         }
-        /* Mast oben */
         .tl-housing::before {
-            content: '';
-            position: absolute; top: -11px; left: 50%;
-            transform: translateX(-50%);
-            width: 22px; height: 13px;
-            background: #374151;
-            border-radius: 4px 4px 0 0;
-            border: 2px solid #1f2937;
+            content:''; position:absolute; top:-11px; left:50%;
+            transform:translateX(-50%);
+            width:22px; height:13px; background:#374151;
+            border-radius:4px 4px 0 0; border:2px solid #1f2937;
         }
-        /* Fuß unten */
         .tl-housing::after {
-            content: '';
-            position: absolute; bottom: -18px; left: 50%;
-            transform: translateX(-50%);
-            width: 34px; height: 20px;
-            background: #374151;
-            border-radius: 0 0 4px 4px;
-            border: 2px solid #1f2937;
+            content:''; position:absolute; bottom:-18px; left:50%;
+            transform:translateX(-50%);
+            width:34px; height:20px; background:#374151;
+            border-radius:0 0 4px 4px; border:2px solid #1f2937;
         }
-
         .tl-bulb {
-            width: 76px; height: 76px;
-            border-radius: 50%;
-            background: #1f2937;
-            border: 3px solid #111827;
-            position: relative;
-            transition: background 0.5s, box-shadow 0.5s;
+            width:76px; height:76px; border-radius:50%;
+            background:#1f2937; border:3px solid #111827;
+            position:relative;
+            transition:background 0.5s,box-shadow 0.5s;
         }
         .tl-bulb::after {
-            content: '';
-            position: absolute; top: 18%; left: 22%;
-            width: 28%; height: 22%;
-            background: rgba(255,255,255,0.11);
-            border-radius: 50%;
+            content:''; position:absolute; top:18%; left:22%;
+            width:28%; height:22%;
+            background:rgba(255,255,255,0.11); border-radius:50%;
         }
-
-        /* ROT = sanktioniert */
         .tl-bulb.red-on {
-            background: radial-gradient(circle at 38% 35%, #ff6b6b, #c62828);
-            border-color: #7f1d1d;
-            animation: pulseRed 1.5s ease-in-out infinite;
+            background:radial-gradient(circle at 38% 35%,#ff6b6b,#c62828);
+            border-color:#7f1d1d;
+            animation:pulseRed 1.5s ease-in-out infinite;
         }
         @keyframes pulseRed {
-            0%,100% { box-shadow: 0 0 16px rgba(255,70,70,0.8),  0 0 36px rgba(255,70,70,0.45), 0 0 60px rgba(255,70,70,0.2); }
-            50%      { box-shadow: 0 0 26px rgba(255,70,70,1),    0 0 55px rgba(255,70,70,0.65), 0 0 85px rgba(255,70,70,0.28); }
+            0%,100% { box-shadow:0 0 16px rgba(255,70,70,0.8),0 0 36px rgba(255,70,70,0.45),0 0 60px rgba(255,70,70,0.2); }
+            50%      { box-shadow:0 0 26px rgba(255,70,70,1),0 0 55px rgba(255,70,70,0.65),0 0 85px rgba(255,70,70,0.28); }
         }
-
-        /* GRÜN = nicht gelistet */
         .tl-bulb.green-on {
-            background: radial-gradient(circle at 38% 35%, #6bff6b, #2e7d32);
-            border-color: #14532d;
-            animation: pulseGreen 2s ease-in-out infinite;
+            background:radial-gradient(circle at 38% 35%,#6bff6b,#2e7d32);
+            border-color:#14532d;
+            animation:pulseGreen 2s ease-in-out infinite;
         }
         @keyframes pulseGreen {
-            0%,100% { box-shadow: 0 0 16px rgba(70,255,70,0.8),  0 0 36px rgba(70,255,70,0.45), 0 0 60px rgba(70,255,70,0.2); }
-            50%      { box-shadow: 0 0 26px rgba(70,255,70,1),    0 0 55px rgba(70,255,70,0.65), 0 0 85px rgba(70,255,70,0.28); }
+            0%,100% { box-shadow:0 0 16px rgba(70,255,70,0.8),0 0 36px rgba(70,255,70,0.45),0 0 60px rgba(70,255,70,0.2); }
+            50%      { box-shadow:0 0 26px rgba(70,255,70,1),0 0 55px rgba(70,255,70,0.65),0 0 85px rgba(70,255,70,0.28); }
         }
 
-        /* ── Ergebnis-Text ── */
-        .result-info { flex: 1; min-width: 0; }
-
+        /* Ergebnis-Text */
+        .result-info { flex:1; min-width:0; }
         .result-headline {
-            font-size: clamp(1.3rem, 4vw, 1.65rem);
-            font-weight: 800; margin-bottom: 6px; line-height: 1.2;
+            font-size:clamp(1.25rem,4vw,1.6rem);
+            font-weight:800; margin-bottom:6px; line-height:1.2;
         }
-        .result-headline.is-sanctioned { color: #b71c1c; }
-        .result-headline.is-clear      { color: #1b5e20; }
-        .result-headline.is-unknown    { color: #37474f; }
-
+        .result-headline.is-sanctioned { color:#b71c1c; }
+        .result-headline.is-clear      { color:#1b5e20; }
+        .result-headline.is-unknown    { color:#37474f; }
         .result-imo-badge {
-            display: inline-flex; align-items: center; gap: 5px;
-            font-family: 'Courier New', Courier, monospace;
-            font-size: 0.88rem; color: #78909c;
-            background: #f0f4f8; padding: 4px 11px;
-            border-radius: 8px; margin-bottom: 12px;
+            display:inline-flex; align-items:center; gap:5px;
+            font-family:'Courier New',monospace;
+            font-size:0.87rem; color:#78909c;
+            background:#f0f4f8; padding:4px 11px;
+            border-radius:8px; margin-bottom:12px;
         }
+        .vessel-name-display { font-size:clamp(1rem,3vw,1.2rem); font-weight:700; color:#1a237e; margin-bottom:3px; }
+        .vessel-flag { font-size:0.85rem; color:#78909c; margin-bottom:12px; }
+        .result-description { font-size:0.89rem; color:#546e7a; line-height:1.65; margin-bottom:16px; }
 
-        .vessel-name-display {
-            font-size: clamp(1rem, 3vw, 1.25rem);
-            font-weight: 700; color: #1a237e; margin-bottom: 3px;
-        }
-        .vessel-flag {
-            font-size: 0.86rem; color: #78909c; margin-bottom: 12px;
-        }
-        .result-description {
-            font-size: 0.9rem; color: #546e7a;
-            line-height: 1.65; margin-bottom: 16px;
-        }
-
-        .tags { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 18px; }
+        .tags { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:16px; }
         .tag {
-            display: inline-flex; align-items: center; gap: 4px;
-            padding: 5px 12px; border-radius: 20px;
-            font-size: 0.78rem; font-weight: 600;
+            display:inline-flex; align-items:center; gap:4px;
+            padding:5px 12px; border-radius:20px;
+            font-size:0.77rem; font-weight:600;
         }
         .tag-red    { background:#ffebee; color:#c62828; border:1px solid #ffcdd2; }
         .tag-green  { background:#e8f5e9; color:#2e7d32; border:1px solid #c8e6c9; }
@@ -415,206 +315,135 @@
         .tag-orange { background:#fff3e0; color:#e65100; border:1px solid #ffe0b2; }
 
         .source-btn {
-            display: inline-flex; align-items: center; gap: 7px;
-            padding: 12px 18px;
-            min-height: var(--touch-min);
-            background: #f0f4ff; color: #1565c0;
-            text-decoration: none;
-            border-radius: 13px;
-            font-size: 0.88rem; font-weight: 600;
-            border: 1px solid #c5cae9;
-            transition: background 0.2s, border-color 0.2s;
-            touch-action: manipulation;
+            display:inline-flex; align-items:center; gap:7px;
+            padding:13px 18px; min-height:var(--touch);
+            background:#f0f4ff; color:#1565c0;
+            text-decoration:none; border-radius:13px;
+            font-size:0.88rem; font-weight:600;
+            border:1px solid #c5cae9;
+            transition:background 0.2s;
+            touch-action:manipulation;
         }
-        .source-btn:hover { background: #e3f2fd; border-color: #90caf9; }
+        .source-btn:hover, .source-btn:active { background:#e3f2fd; }
 
-        /* ════════════════════════════════════════
-           Info-Box
-        ════════════════════════════════════════ */
+        /* ── Fehler-Banner (JS-Laufzeitfehler) ── */
+        .runtime-error {
+            margin-top:16px;
+            background:#ffebee; border:1px solid #ffcdd2;
+            border-radius:12px; padding:14px 16px;
+            font-size:0.84rem; color:#b71c1c; display:none;
+        }
+
+        /* ── Info-Box ── */
         .info-notice {
-            margin-top: 28px;
-            background: linear-gradient(135deg, #f0f7ff, #e8f4fd);
-            border: 1px solid #b3d4f0;
-            border-radius: 16px;
-            padding: 18px 20px;
-            display: flex; gap: 12px; align-items: flex-start;
+            margin-top:26px;
+            background:linear-gradient(135deg,#f0f7ff,#e8f4fd);
+            border:1px solid #b3d4f0;
+            border-radius:16px; padding:16px 18px;
+            display:flex; gap:12px; align-items:flex-start;
         }
-        .info-icon { font-size: 1.2rem; flex-shrink: 0; margin-top: 1px; }
-        .info-notice h3 { font-size: 0.86rem; font-weight: 700; color: #1565c0; margin-bottom: 5px; }
-        .info-notice p  { font-size: 0.82rem; color: #546e7a; line-height: 1.6; }
-        .info-notice a  { color: #1565c0; text-decoration: none; font-weight: 500; }
-        .info-notice a:hover { text-decoration: underline; }
+        .info-icon { font-size:1.1rem; flex-shrink:0; margin-top:1px; }
+        .info-notice h3 { font-size:0.85rem; font-weight:700; color:#1565c0; margin-bottom:5px; }
+        .info-notice p  { font-size:0.81rem; color:#546e7a; line-height:1.6; }
+        .info-notice a  { color:#1565c0; text-decoration:none; font-weight:500; }
 
-        /* ════════════════════════════════════════
-           Import-Bereich
-        ════════════════════════════════════════ */
-        .update-section { margin-top: 18px; }
-
+        /* ── Import ── */
+        .update-section { margin-top:16px; }
         .update-toggle {
-            display: flex; align-items: center; gap: 9px;
-            width: 100%;
-            background: none;
-            border: 1px solid #e0e7ef;
-            border-radius: 12px;
-            padding: 0 16px;
-            height: var(--touch-min);
-            cursor: pointer;
-            color: #607d8b; font-size: 0.86rem; font-weight: 600;
-            transition: background 0.2s;
-            text-align: left;
-            touch-action: manipulation;
+            display:flex; align-items:center; gap:9px;
+            width:100%; background:none;
+            border:1px solid #e0e7ef; border-radius:12px;
+            padding:0 16px; height:var(--touch);
+            cursor:pointer; color:#607d8b;
+            font-size:0.85rem; font-weight:600;
+            transition:background 0.2s; text-align:left;
+            touch-action:manipulation;
         }
-        .update-toggle:hover { background: #f5f9ff; }
-        .update-toggle .arrow { margin-left: auto; transition: transform 0.25s; font-size: 0.7rem; }
-        .update-toggle.open   { border-radius: 12px 12px 0 0; }
-        .update-toggle.open .arrow { transform: rotate(180deg); }
-
+        .update-toggle:hover { background:#f5f9ff; }
+        .update-toggle .arrow { margin-left:auto; transition:transform 0.25s; font-size:0.7rem; }
+        .update-toggle.open { border-radius:12px 12px 0 0; }
+        .update-toggle.open .arrow { transform:rotate(180deg); }
         .update-panel {
-            display: none;
-            background: #f8fbff;
-            border: 1px solid #e0e7ef; border-top: none;
-            border-radius: 0 0 12px 12px;
-            padding: 18px;
+            display:none;
+            background:#f8fbff;
+            border:1px solid #e0e7ef; border-top:none;
+            border-radius:0 0 12px 12px; padding:18px;
         }
-        .update-panel.visible { display: block; }
-        .update-panel p  { font-size: 0.83rem; color: #607d8b; margin-bottom: 10px; line-height: 1.6; }
-        .update-panel ol { font-size: 0.83rem; color: #607d8b; margin-left: 18px; margin-bottom: 12px; line-height: 1.9; }
-        .update-panel a  { color: #1565c0; }
-
+        .update-panel.visible { display:block; }
+        .update-panel p  { font-size:0.82rem; color:#607d8b; margin-bottom:10px; line-height:1.6; }
+        .update-panel ol { font-size:0.82rem; color:#607d8b; margin-left:18px; margin-bottom:12px; line-height:1.9; }
+        .update-panel a  { color:#1565c0; }
         .paste-area {
-            width: 100%; height: 130px;
-            padding: 12px;
-            border: 1px solid #cfd8dc;
-            border-radius: 10px;
-            font-size: max(14px, 0.82rem);
-            font-family: 'Courier New', monospace;
-            resize: vertical;
-            color: #37474f; background: #fff;
-            margin-bottom: 10px;
+            width:100%; height:120px; padding:12px;
+            border:1px solid #cfd8dc; border-radius:10px;
+            font-size:max(14px,0.82rem);
+            font-family:'Courier New',monospace;
+            resize:vertical; color:#37474f; background:#fff;
+            margin-bottom:10px;
         }
-        .paste-area:focus { outline: none; border-color: #1565c0; box-shadow: 0 0 0 3px rgba(21,101,192,0.1); }
-
+        .paste-area:focus { outline:none; border-color:#1565c0; box-shadow:0 0 0 3px rgba(21,101,192,0.1); }
         .btn-import {
-            padding: 0 22px;
-            height: var(--touch-min);
-            background: #1565c0; color: #fff;
-            border: none; border-radius: 11px;
-            font-size: 0.88rem; font-weight: 600;
-            cursor: pointer;
-            transition: background 0.2s;
-            touch-action: manipulation;
-            display: flex; align-items: center; gap: 6px;
+            padding:0 22px; height:var(--touch);
+            background:#1565c0; color:#fff;
+            border:none; border-radius:11px;
+            font-size:0.87rem; font-weight:600;
+            cursor:pointer; transition:background 0.2s;
+            touch-action:manipulation;
+            display:flex; align-items:center; gap:6px;
         }
-        .btn-import:hover { background: #1976d2; }
-
-        .import-result { margin-top: 9px; font-size: 0.82rem; display: none; }
-
+        .btn-import:active { background:#0d47a1; }
+        .import-result { margin-top:9px; font-size:0.82rem; display:none; }
         .db-status {
-            display: flex; align-items: center; gap: 7px;
-            font-size: 0.77rem; color: #90a4ae; margin-top: 11px;
+            display:flex; align-items:center; gap:7px;
+            font-size:0.76rem; color:#90a4ae; margin-top:10px;
         }
-        .db-dot {
-            width: 8px; height: 8px; border-radius: 50%;
-            background: #90a4ae; flex-shrink: 0;
-        }
-        .db-dot.active { background: #43a047; }
+        .db-dot { width:8px; height:8px; border-radius:50%; background:#90a4ae; flex-shrink:0; }
+        .db-dot.active { background:#43a047; }
 
-        /* ════════════════════════════════════════
-           Footer
-        ════════════════════════════════════════ */
+        /* ── Footer ── */
         .page-footer {
-            text-align: center; margin-top: 36px;
-            color: rgba(255,255,255,0.62);
-            font-size: clamp(0.72rem, 1.8vw, 0.82rem);
-            line-height: 2;
+            text-align:center; margin-top:34px;
+            color:rgba(255,255,255,0.6);
+            font-size:clamp(0.7rem,1.8vw,0.8rem); line-height:2;
         }
-        .page-footer a { color: rgba(255,255,255,0.82); text-decoration: none; }
-        .page-footer a:hover { text-decoration: underline; }
+        .page-footer a { color:rgba(255,255,255,0.82); text-decoration:none; }
 
         /* ════════════════════════════════════════
-           RESPONSIVE – Tablet  ≤ 768 px
+           RESPONSIVE
         ════════════════════════════════════════ */
-        @media (max-width: 768px) {
+        @media (max-width:768px) {
+            .page-wrapper { padding-top:max(36px,env(safe-area-inset-top,36px)); }
+            .header { margin-bottom:26px; }
+            .result-grid { gap:22px; }
+            .tl-bulb { width:68px; height:68px; }
+        }
+        @media (max-width:480px) {
             .page-wrapper {
-                padding-top: max(36px, env(safe-area-inset-top, 36px));
+                padding-top:max(26px,env(safe-area-inset-top,26px));
+                padding-left:max(14px,env(safe-area-inset-left,14px));
+                padding-right:max(14px,env(safe-area-inset-right,14px));
             }
-            .header { margin-bottom: 28px; }
-            .main-card { border-radius: 22px; }
-            .result-grid { gap: 24px; }
-            .tl-bulb { width: 68px; height: 68px; }
+            .header { margin-bottom:20px; }
+            .header-emblem { width:66px; height:66px; font-size:32px; margin-bottom:10px; }
+            .header-subtitle { display:none; }
+            .main-card { padding:20px 15px; border-radius:18px; }
+            .input-row { flex-direction:column; gap:10px; }
+            .btn-check { width:100%; justify-content:center; font-size:1.05rem; }
+            .result-grid { flex-direction:column; align-items:center; gap:24px; }
+            .tl-housing { flex-direction:row; padding:14px 18px; gap:16px; border-radius:60px; }
+            .tl-housing::before, .tl-housing::after { display:none; }
+            .tl-bulb { width:60px; height:60px; }
+            .result-info { width:100%; text-align:center; }
+            .result-imo-badge { margin:0 auto 12px; }
+            .tags { justify-content:center; }
+            .source-btn { width:100%; justify-content:center; }
+            .btn-import { width:100%; justify-content:center; }
+            .info-notice { padding:14px 14px; gap:10px; }
         }
-
-        /* ════════════════════════════════════════
-           RESPONSIVE – Handy  ≤ 480 px
-        ════════════════════════════════════════ */
-        @media (max-width: 480px) {
-            .page-wrapper {
-                padding-top: max(28px, env(safe-area-inset-top, 28px));
-                padding-left:  max(14px, env(safe-area-inset-left, 14px));
-                padding-right: max(14px, env(safe-area-inset-right, 14px));
-            }
-
-            /* Header kompakter */
-            .header { margin-bottom: 22px; }
-            .header-emblem { width: 70px; height: 70px; font-size: 34px; margin-bottom: 12px; }
-            .header-subtitle { display: none; } /* Platz sparen */
-            .header-badge { font-size: 0.7rem; padding: 4px 11px; margin-top: 10px; }
-
-            /* Karte */
-            .main-card { padding: 22px 16px; border-radius: 18px; }
-
-            /* Eingabe: Knopf unter dem Feld */
-            .input-row { flex-direction: column; gap: 10px; }
-            .btn-check { width: 100%; justify-content: center; font-size: 1.05rem; }
-
-            /* Ampel + Text: Ampel oben (horizontal), Text darunter */
-            .result-grid {
-                flex-direction: column;
-                align-items: center;
-                gap: 28px;
-            }
-
-            /* Ampel auf Handy: waagerecht, kleiner */
-            .tl-housing {
-                flex-direction: row;
-                padding: 14px 20px;
-                gap: 16px;
-                /* Pseudo-Elemente auf Handy ausblenden */
-                border-radius: 60px;
-            }
-            .tl-housing::before,
-            .tl-housing::after { display: none; }
-            .tl-bulb { width: 60px; height: 60px; }
-
-            /* Text zentriert */
-            .result-info { width: 100%; text-align: center; }
-            .result-imo-badge { margin-left: auto; margin-right: auto; }
-            .tags { justify-content: center; }
-
-            /* Quellen-Knopf volle Breite */
-            .source-btn {
-                width: 100%;
-                justify-content: center;
-            }
-
-            /* Import-Bereich */
-            .btn-import { width: 100%; justify-content: center; }
-            .paste-area { height: 110px; }
-
-            /* Info-Box schmaler */
-            .info-notice { padding: 14px 15px; gap: 10px; }
-
-            /* Footer */
-            .page-footer { line-height: 1.9; }
-        }
-
-        /* ════════════════════════════════════════
-           RESPONSIVE – sehr kleines Handy ≤ 360 px
-        ════════════════════════════════════════ */
-        @media (max-width: 360px) {
-            .header h1 { font-size: 1.7rem; }
-            .main-card { padding: 18px 14px; }
-            .tl-bulb { width: 54px; height: 54px; }
+        @media (max-width:360px) {
+            .header h1 { font-size:1.7rem; }
+            .main-card { padding:16px 12px; }
+            .tl-bulb { width:52px; height:52px; }
         }
     </style>
 </head>
@@ -637,7 +466,6 @@
 
 <div class="page-wrapper">
 
-    <!-- ══ Header ══ -->
     <header class="header">
         <div class="header-emblem" role="img" aria-label="Anker">⚓</div>
         <h1>IMO<span> Check</span></h1>
@@ -645,11 +473,24 @@
         <div class="header-badge">🇪🇺 EU-Verordnung 833/2014 &middot; Anhang XLII &middot; Russland &amp; Belarus</div>
     </header>
 
-    <!-- ══ Karte ══ -->
     <main class="main-card" role="main" id="mainCard">
 
-        <!-- Sucheingabe -->
-        <section aria-label="Sanktionsprüfung">
+        <!-- ══ iOS Safari-Hinweis (sichtbar wenn JS nicht läuft) ══ -->
+        <div class="safari-hint js-hint-hide" id="safariHint">
+            <h2>⚠️ Bitte in Safari öffnen</h2>
+            <p>
+                Diese Seite läuft in der <strong>iOS-Dateivorschau</strong> (Quick Look) —
+                dort wird kein JavaScript ausgeführt, deshalb funktioniert der «Prüfen»-Knopf nicht.
+            </p>
+            <ul class="steps">
+                <li>1. Tippen Sie auf das <strong>Teilen-Symbol</strong> (&nbsp;↑&nbsp;) oben rechts</li>
+                <li>2. Wählen Sie <strong>„In Safari öffnen"</strong></li>
+                <li>3. Alternativ: Seite in Safari als <strong>Lesezeichen speichern</strong></li>
+            </ul>
+        </div>
+
+        <!-- ══ Sucheingabe (sichtbar nach JS-Init) ══ -->
+        <section aria-label="Sanktionsprüfung" class="js-show" id="searchSection">
             <label class="field-label" for="imoInput">IMO-Nummer eingeben</label>
             <div class="input-row">
                 <input
@@ -657,29 +498,31 @@
                     id="imoInput"
                     class="imo-input"
                     placeholder="z. B. 9416422"
-                    maxlength="10"
+                    maxlength="7"
                     inputmode="numeric"
                     autocomplete="off"
                     autocorrect="off"
                     autocapitalize="none"
                     spellcheck="false"
-                    aria-label="IMO-Nummer"
+                    aria-label="IMO-Nummer (7 Ziffern)"
                     aria-describedby="errorMsg"
                 />
                 <button
                     class="btn-check"
                     id="btnCheck"
-                    onclick="checkIMO()"
+                    type="button"
                     aria-label="Schiff auf Sanktionsliste prüfen"
                 >
                     <span aria-hidden="true">🔍</span>
-                    <span>Prüfen</span>
+                    <span id="btnLabel">Prüfen</span>
                 </button>
             </div>
             <div class="error-text" id="errorMsg" role="alert" aria-live="polite"></div>
+            <!-- JS-Laufzeitfehler -->
+            <div class="runtime-error" id="runtimeError" role="alert"></div>
         </section>
 
-        <!-- Ladeanimation -->
+        <!-- ══ Ladeanimation ══ -->
         <div class="loading-section" id="loadingSection"
              role="status" aria-live="polite" aria-label="Prüfung läuft">
             <hr class="divider">
@@ -687,19 +530,15 @@
             <p class="loading-text">Datenbank wird abgefragt&hellip;</p>
         </div>
 
-        <!-- Ergebnis -->
+        <!-- ══ Ergebnis ══ -->
         <section class="result-section" id="resultSection"
                  aria-live="polite" aria-atomic="true">
             <hr class="divider">
             <div class="result-grid">
-
-                <!-- Ampel -->
                 <div class="tl-housing" role="img" id="tlAriaLabel" aria-label="Ampel">
                     <div class="tl-bulb" id="tlRed"   aria-hidden="true"></div>
                     <div class="tl-bulb" id="tlGreen" aria-hidden="true"></div>
                 </div>
-
-                <!-- Ergebnis-Info -->
                 <div class="result-info">
                     <div class="result-headline"    id="resultHeadline"></div>
                     <div class="result-imo-badge"   id="resultImoBadge"></div>
@@ -709,35 +548,31 @@
                     <div class="tags"                id="resultTags"></div>
                     <a href="https://www.dma.dk/growth-and-framework-conditions/maritime-sanctions/sanctions-against-russia-and-belarus/eu-vessel-designations"
                        target="_blank" rel="noopener noreferrer"
-                       class="source-btn" id="sourceBtn">
+                       class="source-btn">
                         <span aria-hidden="true">🔗</span> Offizielle DMA-Sanktionsliste
                     </a>
                 </div>
             </div>
         </section>
 
-        <!-- Hinweis-Box -->
-        <div class="info-notice">
+        <!-- ══ Hinweis-Box ══ -->
+        <div class="info-notice js-show" id="infoNotice">
             <span class="info-icon" aria-hidden="true">ℹ️</span>
             <div>
                 <h3>Datenquellen &amp; Hinweis</h3>
                 <p>
                     Prüfung gegen <strong>EU-Sanktionsliste (Anhang XLII, Verordnung 833/2014)</strong>
                     über die <a href="https://www.opensanctions.org" target="_blank" rel="noopener">OpenSanctions API</a>.
-                    Eigene Daten aus der
-                    <a href="https://www.dma.dk/growth-and-framework-conditions/maritime-sanctions/sanctions-against-russia-and-belarus/eu-vessel-designations"
-                       target="_blank" rel="noopener">DMA-Webseite</a>
-                    können Sie unten importieren.
-                    <strong>Für verbindliche Entscheidungen stets offizielle Quelle konsultieren.</strong>
+                    Eigene DMA-Daten können Sie unten importieren.
+                    <strong>Für verbindliche Entscheidungen stets die offizielle Quelle konsultieren.</strong>
                 </p>
             </div>
         </div>
 
-        <!-- Import-Bereich -->
-        <div class="update-section">
+        <!-- ══ Import ══ -->
+        <div class="update-section js-show" id="updateSection">
             <button class="update-toggle" id="updateToggle"
-                    onclick="toggleUpdatePanel()" aria-expanded="false"
-                    aria-controls="updatePanel">
+                    type="button" aria-expanded="false" aria-controls="updatePanel">
                 <span aria-hidden="true">📋</span>
                 <span>Eigene Schiffsliste importieren (optional)</span>
                 <span class="arrow" aria-hidden="true">▼</span>
@@ -747,20 +582,19 @@
                     Kopieren Sie die Tabelle von der
                     <a href="https://www.dma.dk/growth-and-framework-conditions/maritime-sanctions/sanctions-against-russia-and-belarus/eu-vessel-designations"
                        target="_blank" rel="noopener">DMA-Webseite</a>
-                    und fügen Sie sie hier ein. Das Tool erkennt IMO-Nummern automatisch und speichert die Liste in Ihrem Browser (kein Server).
+                    und fügen Sie sie hier ein. IMO-Nummern werden automatisch erkannt und im Browser gespeichert.
                 </p>
                 <ol>
                     <li>DMA-Webseite öffnen (Link oben)</li>
-                    <li>Tabelleninhalt markieren und kopieren (Strg+A / Cmd+A, dann Strg+C / Cmd+C)</li>
-                    <li>Hier einfügen und «Importieren» tippen</li>
+                    <li>Tabelleninhalt markieren und kopieren</li>
+                    <li>Hier einfügen und «Importieren» antippen</li>
                 </ol>
                 <textarea
-                    class="paste-area"
-                    id="pasteArea"
-                    placeholder="Schiffsliste hier einfügen (CSV, Tab-getrennt oder freier Text mit 7-stelligen IMO-Nummern)..."
+                    class="paste-area" id="pasteArea"
+                    placeholder="Schiffsliste hier einfügen..."
                     aria-label="Schiffsdaten einfügen"
                 ></textarea>
-                <button class="btn-import" onclick="importData()">
+                <button class="btn-import" id="btnImport" type="button">
                     <span aria-hidden="true">⬆</span> Importieren &amp; Speichern
                 </button>
                 <div class="import-result" id="importResult" role="status" aria-live="polite"></div>
@@ -773,7 +607,6 @@
 
     </main>
 
-    <!-- Footer -->
     <footer class="page-footer">
         <p>
             <a href="https://www.dma.dk" target="_blank" rel="noopener">Dänische Seeschifffahrtsbehörde (DMA)</a>
@@ -782,45 +615,79 @@
             &middot;
             <a href="https://www.opensanctions.org/programs/EU-MARE/" target="_blank" rel="noopener">OpenSanctions EU-MARE</a>
         </p>
-        <p>IMO-Nummern: permanente, unveränderliche Schiffsidentifikatoren der Internationalen Seeschifffahrtsorganisation</p>
+        <p>IMO-Nummern: permanente Schiffsidentifikatoren der Internationalen Seeschifffahrtsorganisation</p>
     </footer>
 
-</div><!-- /page-wrapper -->
+</div>
 
 <script>
+/* ════════════════════════════════════════════════
+   Sofort: Seite als "JS läuft" markieren
+   → Safari-Hinweis ausblenden, Formular einblenden
+════════════════════════════════════════════════ */
+(function initVisibility() {
+    try {
+        // Quick-Look-Hinweis verstecken
+        var hint = document.getElementById('safariHint');
+        if (hint) hint.style.display = 'none';
+
+        // Elemente die nur bei laufendem JS sichtbar sein sollen
+        var jsEls = document.querySelectorAll('.js-show');
+        for (var i = 0; i < jsEls.length; i++) {
+            jsEls[i].style.display = '';
+        }
+    } catch(e) { /* Falls sogar das nicht geht, bleibt der Hinweis sichtbar */ }
+})();
+
 'use strict';
 
-/* ═══════════════════════════════════════════
-   Lokale Datenbank (localStorage)
-═══════════════════════════════════════════ */
+/* ════════════════════════════════════════════════
+   Hilfsfunktionen
+════════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+
+/* Sicherer localStorage-Zugriff (schlägt fehl in
+   Private-Modus oder Quick Look auf iOS) */
+const safeStorage = {
+    _store: {},   // In-Memory-Fallback
+    _useLs: (function() {
+        try { localStorage.setItem('_t', '1'); localStorage.removeItem('_t'); return true; }
+        catch(e) { return false; }
+    })(),
+    get(key) {
+        try {
+            if (this._useLs) return localStorage.getItem(key);
+        } catch(e) {}
+        return this._store[key] !== undefined ? this._store[key] : null;
+    },
+    set(key, val) {
+        try {
+            if (this._useLs) { localStorage.setItem(key, val); return; }
+        } catch(e) {}
+        this._store[key] = val;
+    }
+};
+
 const DB_KEY = 'imo_check_vessels';
 
 function loadLocalDB() {
-    try { return JSON.parse(localStorage.getItem(DB_KEY) || '{}'); }
+    try { return JSON.parse(safeStorage.get(DB_KEY) || '{}'); }
     catch { return {}; }
 }
 function saveLocalDB(db) {
-    localStorage.setItem(DB_KEY, JSON.stringify(db));
+    try { safeStorage.set(DB_KEY, JSON.stringify(db)); }
+    catch(e) { console.warn('Storage-Fehler:', e); }
 }
-function lookupLocalDB(imo) {
-    return loadLocalDB()[imo] || null;
-}
+function lookupLocalDB(imo) { return loadLocalDB()[imo] || null; }
 
-/* ═══════════════════════════════════════════
-   IMO-Nummer parsen
-═══════════════════════════════════════════ */
+/* ── IMO parsen ── */
 function parseIMO(raw) {
-    const s = raw.trim().toUpperCase()
-        .replace(/^IMO\s*/, '')
-        .replace(/[\s\-\.]/g, '');
+    const s = (raw || '').trim().toUpperCase()
+        .replace(/^IMO\s*/, '').replace(/[\s\-\.]/g, '');
     return /^\d{7}$/.test(s) ? s : null;
 }
 
-/* ═══════════════════════════════════════════
-   UI-Hilfsfunktionen
-═══════════════════════════════════════════ */
-const $ = id => document.getElementById(id);
-
+/* ── Fehler anzeigen ── */
 function setError(msg) {
     const el = $('errorMsg');
     el.textContent = msg;
@@ -831,53 +698,68 @@ function clearError() {
     $('errorMsg').style.display = 'none';
     $('imoInput').classList.remove('invalid');
 }
+function showRuntimeError(msg) {
+    const el = $('runtimeError');
+    el.textContent = '⚠️ Fehler: ' + msg + ' — Bitte in Safari öffnen oder direkt die DMA-Webseite besuchen.';
+    el.style.display = 'block';
+}
+
+/* ── Ladeindikator ── */
 function setLoading(on) {
     $('loadingSection').style.display = on ? 'block' : 'none';
     $('resultSection').style.display  = 'none';
-    $('btnCheck').disabled = on;
+    const btn = $('btnCheck');
+    btn.disabled = on;
+    btn.classList.toggle('loading', on);
+    $('btnLabel').textContent = on ? 'Prüfe…' : 'Prüfen';
 }
+
+/* ── Ampel zurücksetzen ── */
 function resetLights() {
     $('tlRed').className   = 'tl-bulb';
     $('tlGreen').className = 'tl-bulb';
 }
 
-/* Sanftes Scrollen zum Ergebnis – wichtig auf Handy */
+/* ── Zum Ergebnis scrollen ── */
 function scrollToResult() {
-    const el = $('resultSection');
     setTimeout(() => {
-        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }, 100);
+        try {
+            $('resultSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch(e) {
+            $('resultSection').scrollIntoView(true);
+        }
+    }, 80);
 }
 
-/* ═══════════════════════════════════════════
+/* ════════════════════════════════════════════════
    Ergebnis rendern
-═══════════════════════════════════════════ */
+════════════════════════════════════════════════ */
 function renderResult(data) {
     const { imo, status, name, flag, description, tags } = data;
     setLoading(false);
     $('resultSection').style.display = 'block';
     resetLights();
 
-    $('resultImoBadge').innerHTML = `<span aria-hidden="true">🔢</span> IMO&nbsp;${imo}`;
-    $('vesselName').textContent   = name || '';
-    $('vesselFlag').textContent   = flag ? `🏴 Flaggenstaat: ${flag}` : '';
+    $('resultImoBadge').textContent  = 'IMO ' + imo;
+    $('vesselName').textContent       = name || '';
+    $('vesselFlag').textContent       = flag ? '🏴 Flaggenstaat: ' + flag : '';
 
     const hl  = $('resultHeadline');
     const tla = $('tlAriaLabel');
 
     if (status === 'sanctioned') {
         $('tlRed').classList.add('red-on');
-        hl.textContent  = '🚫 Sanktioniert';
-        hl.className    = 'result-headline is-sanctioned';
+        hl.textContent = '🚫 Sanktioniert';
+        hl.className   = 'result-headline is-sanctioned';
         tla.setAttribute('aria-label', 'Ampel ROT – Schiff ist sanktioniert');
     } else if (status === 'clear') {
         $('tlGreen').classList.add('green-on');
-        hl.textContent  = '✅ Nicht gelistet';
-        hl.className    = 'result-headline is-clear';
+        hl.textContent = '✅ Nicht gelistet';
+        hl.className   = 'result-headline is-clear';
         tla.setAttribute('aria-label', 'Ampel GRÜN – Schiff ist nicht auf der EU-Sanktionsliste');
     } else {
-        hl.textContent  = '⚠️ Prüfung nicht möglich';
-        hl.className    = 'result-headline is-unknown';
+        hl.textContent = '⚠️ Prüfung nicht möglich';
+        hl.className   = 'result-headline is-unknown';
         tla.setAttribute('aria-label', 'Ampel – Status unbekannt');
     }
 
@@ -889,141 +771,160 @@ function renderResult(data) {
     scrollToResult();
 }
 
-/* ═══════════════════════════════════════════
-   API: OpenSanctions POST match
-═══════════════════════════════════════════ */
+/* ════════════════════════════════════════════════
+   OpenSanctions: POST match (präzise)
+════════════════════════════════════════════════ */
 async function queryMatch(imo) {
     const res = await fetch('https://api.opensanctions.org/match/eu_sanctions_map', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify({
             queries: { vessel: { schema: 'Vessel', properties: { imoNumber: [imo] } } }
-        })
+        }),
+        signal: AbortSignal.timeout(12000)
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     const json = await res.json();
     const results = json.responses?.vessel?.results || [];
 
     for (const r of results) {
         if ((r.score || 0) < 0.7) continue;
         const imos = (r.properties?.imoNumber || []).map(n => n.replace(/\D/g, ''));
-        if (imos.includes(imo)) return {
-            found:   true,
-            name:    r.properties?.name?.[0]    || r.caption || '',
-            flag:    r.properties?.flag?.[0]    || r.properties?.country?.[0] || '',
-            dataset: 'EU Sanctions Map (OpenSanctions)'
-        };
+        if (imos.includes(imo)) {
+            return {
+                found: true,
+                name:  r.properties?.name?.[0]    || r.caption || '',
+                flag:  r.properties?.flag?.[0]    || r.properties?.country?.[0] || '',
+                dataset: 'EU Sanctions Map (OpenSanctions)'
+            };
+        }
     }
     return results.length ? { found: false } : null;
 }
 
-/* ═══════════════════════════════════════════
-   API: OpenSanctions GET search (Fallback)
-═══════════════════════════════════════════ */
+/* ════════════════════════════════════════════════
+   OpenSanctions: GET search (Fallback)
+════════════════════════════════════════════════ */
 async function querySearch(imo) {
-    const url = `https://api.opensanctions.org/search/eu_sanctions_map?q=${encodeURIComponent(imo)}&schema=Vessel&limit=10`;
-    const res  = await fetch(url, { headers: { 'Accept': 'application/json' } });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const url = 'https://api.opensanctions.org/search/eu_sanctions_map?q='
+        + encodeURIComponent(imo) + '&schema=Vessel&limit=10';
+    const res  = await fetch(url, {
+        headers: { 'Accept': 'application/json' },
+        signal: AbortSignal.timeout(12000)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     const json = await res.json();
 
     for (const e of (json.results || [])) {
         const imos = (e.properties?.imoNumber || []).map(n => n.replace(/\D/g, ''));
-        if (imos.includes(imo)) return {
-            found:   true,
-            name:    e.properties?.name?.[0] || e.caption || '',
-            flag:    e.properties?.flag?.[0]  || e.properties?.country?.[0] || '',
-            dataset: 'EU Sanctions Map (OpenSanctions)'
-        };
+        if (imos.includes(imo)) {
+            return {
+                found: true,
+                name: e.properties?.name?.[0] || e.caption || '',
+                flag: e.properties?.flag?.[0]  || e.properties?.country?.[0] || '',
+                dataset: 'EU Sanctions Map (OpenSanctions)'
+            };
+        }
     }
     return { found: false };
 }
 
-/* ═══════════════════════════════════════════
+/* ════════════════════════════════════════════════
    Hauptfunktion: IMO prüfen
-═══════════════════════════════════════════ */
+════════════════════════════════════════════════ */
 async function checkIMO() {
-    clearError();
-    $('resultSection').style.display = 'none';
+    try {
+        clearError();
+        $('runtimeError').style.display = 'none';
+        $('resultSection').style.display = 'none';
 
-    const raw = $('imoInput').value;
-    const imo = parseIMO(raw);
+        const raw = ($('imoInput').value || '').trim();
+        const imo = parseIMO(raw);
 
-    if (!imo) {
-        setError('Bitte eine gültige 7-stellige IMO-Nummer eingeben (z. B. 9416422).');
-        $('imoInput').focus();
-        return;
-    }
+        if (!imo) {
+            setError('Bitte eine gültige 7-stellige IMO-Nummer eingeben (z. B. 9416422).');
+            return;
+        }
 
-    setLoading(true);
+        setLoading(true);
 
-    /* 1. Lokale Datenbank */
-    const local = lookupLocalDB(imo);
-    if (local) {
-        return renderResult({
-            imo, status: local.sanctioned ? 'sanctioned' : 'clear',
-            name: local.name || '', flag: local.flag || '',
-            description: local.sanctioned
-                ? `Dieses Schiff ist in der lokalen Datenbank als sanktioniert gespeichert (${local.source || 'Lokal importiert'}). EU-Hafenzugangsverbot und Dienstleistungsverbote gelten.`
-                : `Diese IMO-Nummer ist in der lokalen Datenbank als nicht sanktioniert vermerkt. Bitte regelmäßig mit der offiziellen DMA-Quelle abgleichen.`,
-            tags: local.sanctioned
-                ? [
-                    { color:'red',    icon:'🚫', label:'EU Sanktioniert'           },
-                    { color:'orange', icon:'📋', label:'Lokale Datenbank'           },
-                    { color:'blue',   icon:'📜', label:'Annex XLII · Reg. 833/2014' }
-                  ]
-                : [
-                    { color:'green', icon:'✅', label:'Nicht in Sanktionsliste' },
-                    { color:'gray',  icon:'📋', label:'Lokale Datenbank'         }
-                  ]
-        });
-    }
+        /* 1. Lokale Datenbank */
+        const local = lookupLocalDB(imo);
+        if (local) {
+            return renderResult({
+                imo,
+                status: local.sanctioned ? 'sanctioned' : 'clear',
+                name: local.name || '',
+                flag: local.flag || '',
+                description: local.sanctioned
+                    ? 'Dieses Schiff ist in der lokalen Datenbank als sanktioniert gespeichert (' + (local.source || 'Lokal importiert') + '). EU-Hafenzugangsverbot und Dienstleistungsverbote gelten.'
+                    : 'Diese IMO-Nummer ist in der lokalen Datenbank als nicht sanktioniert vermerkt. Bitte regelmäßig mit der offiziellen DMA-Quelle abgleichen.',
+                tags: local.sanctioned
+                    ? [
+                        { color:'red',    icon:'🚫', label:'EU Sanktioniert' },
+                        { color:'orange', icon:'📋', label:'Lokale Datenbank' },
+                        { color:'blue',   icon:'📜', label:'Annex XLII · Reg. 833/2014' }
+                      ]
+                    : [
+                        { color:'green', icon:'✅', label:'Nicht in Sanktionsliste' },
+                        { color:'gray',  icon:'📋', label:'Lokale Datenbank' }
+                      ]
+            });
+        }
 
-    /* 2. OpenSanctions POST match */
-    let result = null, err = null;
-    try { result = await queryMatch(imo); } catch (e) { err = e; }
+        /* 2. OpenSanctions POST match */
+        let result = null;
+        try { result = await queryMatch(imo); } catch(e) { /* weiter mit Fallback */ }
 
-    /* 3. Fallback: GET search */
-    if (!result) {
-        try { result = await querySearch(imo); } catch (e) { err = e; }
-    }
+        /* 3. OpenSanctions GET search */
+        if (!result) {
+            try { result = await querySearch(imo); } catch(e) { /* weiter mit Offline-Meldung */ }
+        }
 
-    setLoading(false);
+        setLoading(false);
 
-    if (result?.found) {
-        renderResult({
-            imo, status: 'sanctioned',
-            name: result.name, flag: result.flag,
-            description: `Dieses Schiff ist auf der EU-Sanktionsliste (Anhang XLII der Verordnung 833/2014) eingetragen. Es unterliegt einem Hafenzugangsverbot in EU-Häfen sowie umfangreichen maritimen Dienstleistungsverboten (${result.dataset}).`,
-            tags: [
-                { color:'red',  icon:'🚫', label:'EU Sanktioniert'           },
-                { color:'blue', icon:'🌐', label:result.dataset               },
-                { color:'blue', icon:'📜', label:'Annex XLII · Reg. 833/2014' }
-            ]
-        });
-    } else if (result && !result.found) {
-        renderResult({
-            imo, status: 'clear',
-            description: 'Diese IMO-Nummer wurde in der EU-Sanktionsliste (Anhang XLII, Verordnung 833/2014) nicht gefunden. Das Schiff steht nicht auf der EU-«Shadow Fleet»-Sanktionsliste. Bitte ggf. auch OFAC- und UN-Sanktionslisten prüfen. Für verbindliche Entscheidungen stets die offizielle DMA-Quelle konsultieren.',
-            tags: [
-                { color:'green', icon:'✅', label:'Nicht auf EU-Sanktionsliste'     },
-                { color:'blue',  icon:'🌐', label:'EU Sanctions Map (OpenSanctions)' }
-            ]
-        });
-    } else {
-        renderResult({
-            imo, status: 'unknown',
-            description: 'Die automatische Prüfung ist momentan nicht verfügbar (API nicht erreichbar oder CORS-Einschränkung). Bitte IMO-Nummer direkt auf der offiziellen DMA-Webseite prüfen oder die Schiffsliste unten importieren.',
-            tags: [
-                { color:'orange', icon:'⚠️', label:'API nicht erreichbar'       },
-                { color:'gray',   icon:'🔗', label:'Manuelle Prüfung empfohlen' }
-            ]
-        });
+        if (result && result.found) {
+            renderResult({
+                imo, status: 'sanctioned',
+                name: result.name, flag: result.flag,
+                description: 'Dieses Schiff ist auf der EU-Sanktionsliste (Anhang XLII, Verordnung 833/2014) eingetragen. Es unterliegt einem Hafenzugangsverbot in EU-Häfen und umfangreichen maritimen Dienstleistungsverboten (' + result.dataset + ').',
+                tags: [
+                    { color:'red',  icon:'🚫', label:'EU Sanktioniert' },
+                    { color:'blue', icon:'🌐', label: result.dataset },
+                    { color:'blue', icon:'📜', label:'Annex XLII · Reg. 833/2014' }
+                ]
+            });
+        } else if (result && !result.found) {
+            renderResult({
+                imo, status: 'clear',
+                description: 'Diese IMO-Nummer wurde in der EU-Sanktionsliste (Anhang XLII, Verordnung 833/2014) nicht gefunden. Das Schiff steht nicht auf der EU-«Shadow Fleet»-Sanktionsliste. Für verbindliche Entscheidungen stets die offizielle DMA-Quelle konsultieren.',
+                tags: [
+                    { color:'green', icon:'✅', label:'Nicht auf EU-Sanktionsliste' },
+                    { color:'blue',  icon:'🌐', label:'EU Sanctions Map (OpenSanctions)' }
+                ]
+            });
+        } else {
+            renderResult({
+                imo, status: 'unknown',
+                description: 'Die automatische Prüfung konnte nicht durchgeführt werden (API nicht erreichbar oder keine Internetverbindung). Bitte prüfen Sie die IMO-Nummer direkt auf der offiziellen DMA-Webseite.',
+                tags: [
+                    { color:'orange', icon:'⚠️', label:'API nicht erreichbar' },
+                    { color:'gray',   icon:'🔗', label:'Manuelle Prüfung empfohlen' }
+                ]
+            });
+        }
+
+    } catch(err) {
+        /* Globaler Fangnetz für jeden unerwarteten Fehler */
+        setLoading(false);
+        showRuntimeError(err && err.message ? err.message : String(err));
+        console.error('checkIMO-Fehler:', err);
     }
 }
 
-/* ═══════════════════════════════════════════
-   Import-Panel toggle
-═══════════════════════════════════════════ */
+/* ════════════════════════════════════════════════
+   Import-Panel
+════════════════════════════════════════════════ */
 function toggleUpdatePanel() {
     const btn   = $('updateToggle');
     const panel = $('updatePanel');
@@ -1033,97 +934,109 @@ function toggleUpdatePanel() {
     btn.setAttribute('aria-expanded', String(!open));
 }
 
-/* ═══════════════════════════════════════════
-   Daten importieren
-═══════════════════════════════════════════ */
 function importData() {
-    const raw = $('pasteArea').value.trim();
-    if (!raw) return;
+    try {
+        const raw = ($('pasteArea').value || '').trim();
+        if (!raw) return;
 
-    const db       = loadLocalDB();
-    const imoRegex = /\b(\d{7})\b/g;
-    let added = 0, updated = 0;
+        const db       = loadLocalDB();
+        const imoRegex = /\b(\d{7})\b/g;
+        let added = 0, updated = 0;
 
-    for (const line of raw.split(/\n/)) {
-        const matches = [...line.matchAll(imoRegex)].map(m => m[1]);
-        if (!matches.length) continue;
-
-        const nameMatch = line.match(/([A-Z][A-Z\s\-'\.]{3,})/);
-        const name      = nameMatch ? nameMatch[1].trim() : '';
-
-        for (const imo of matches) {
-            const prev = db[imo];
-            db[imo] = {
-                imo,
-                name:       name || prev?.name || '',
-                sanctioned: true,
-                source:     'DMA EU Vessel Designations (importiert)',
-                imported:   new Date().toISOString()
-            };
-            prev ? updated++ : added++;
+        for (const line of raw.split(/\n/)) {
+            const matches = [...line.matchAll(imoRegex)].map(m => m[1]);
+            if (!matches.length) continue;
+            const nameMatch = line.match(/([A-Z][A-Z\s\-'\.]{3,})/);
+            const name      = nameMatch ? nameMatch[1].trim() : '';
+            for (const imo of matches) {
+                const prev = db[imo];
+                db[imo] = {
+                    imo, name: name || (prev && prev.name) || '',
+                    sanctioned: true,
+                    source: 'DMA EU Vessel Designations (importiert)',
+                    imported: new Date().toISOString()
+                };
+                prev ? updated++ : added++;
+            }
         }
+
+        saveLocalDB(db);
+        updateDBStatus();
+
+        const msg = $('importResult');
+        const ok  = added + updated > 0;
+        msg.style.display = 'block';
+        msg.style.color   = ok ? '#2e7d32' : '#e65100';
+        msg.textContent   = ok
+            ? '✅ ' + added + ' neu importiert, ' + updated + ' aktualisiert. Gesamt: ' + Object.keys(db).length + ' Schiffe.'
+            : '⚠️ Keine 7-stelligen IMO-Nummern erkannt.';
+    } catch(e) {
+        showRuntimeError('Import-Fehler: ' + e.message);
     }
-
-    saveLocalDB(db);
-    updateDBStatus();
-
-    const msg = $('importResult');
-    const ok  = added + updated > 0;
-    msg.style.display = 'block';
-    msg.style.color   = ok ? '#2e7d32' : '#e65100';
-    msg.textContent   = ok
-        ? `✅ ${added} neu importiert, ${updated} aktualisiert. Gesamt: ${Object.keys(db).length} Schiffe.`
-        : '⚠️ Keine 7-stelligen IMO-Nummern erkannt. Bitte Inhalt der DMA-Tabelle einfügen.';
 }
 
-/* ═══════════════════════════════════════════
-   Datenbank-Status anzeigen
-═══════════════════════════════════════════ */
 function updateDBStatus() {
-    const count = Object.keys(loadLocalDB()).length;
-    $('dbDot').classList.toggle('active', count > 0);
-    $('dbStatusText').textContent = count > 0
-        ? `Lokale Datenbank aktiv: ${count} Schiffe gespeichert`
-        : 'Keine lokale Datenbank geladen';
+    try {
+        const count = Object.keys(loadLocalDB()).length;
+        $('dbDot').classList.toggle('active', count > 0);
+        $('dbStatusText').textContent = count > 0
+            ? 'Lokale Datenbank aktiv: ' + count + ' Schiffe gespeichert'
+            : 'Keine lokale Datenbank geladen';
+    } catch(e) {}
 }
 
-/* ═══════════════════════════════════════════
-   Blasen erzeugen (weniger auf Handy)
-═══════════════════════════════════════════ */
+/* ════════════════════════════════════════════════
+   Blasen-Dekoration
+════════════════════════════════════════════════ */
 function createBubbles() {
-    const container = $('bubbles');
-    const isMobile  = window.innerWidth < 600;
-    const sizes     = [18, 28, 40, 55, 75, 95];
-    const count     = isMobile ? 8 : 14;
-
-    for (let i = 0; i < count; i++) {
-        const div  = document.createElement('div');
-        div.className = 'bubble';
-        const size = sizes[Math.floor(Math.random() * sizes.length)];
-        div.style.cssText = `width:${size}px;height:${size}px;left:${Math.random()*100}%;animation-duration:${15+Math.random()*20}s;animation-delay:${Math.random()*18}s`;
-        container.appendChild(div);
-    }
+    try {
+        const c = $('bubbles');
+        const n = window.innerWidth < 600 ? 7 : 13;
+        const s = [18, 28, 40, 54, 72, 92];
+        for (let i = 0; i < n; i++) {
+            const d = document.createElement('div');
+            d.className = 'bubble';
+            const sz = s[Math.floor(Math.random() * s.length)];
+            d.style.cssText = 'width:' + sz + 'px;height:' + sz + 'px;left:' + (Math.random()*100) + '%;animation-duration:' + (15 + Math.random()*20) + 's;animation-delay:' + (Math.random()*18) + 's';
+            c.appendChild(d);
+        }
+    } catch(e) {}
 }
 
-/* ═══════════════════════════════════════════
-   Tastatur-Support
-═══════════════════════════════════════════ */
-$('imoInput').addEventListener('keydown', e => {
-    if (e.key === 'Enter') checkIMO();
-});
+/* ════════════════════════════════════════════════
+   Event-Listener  (kein inline-onclick im HTML)
+════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', function() {
+    try {
+        /* Prüfen-Knopf */
+        $('btnCheck').addEventListener('click', checkIMO);
 
-$('imoInput').addEventListener('input', () => {
-    // Nur Ziffern, max. 7 Stellen
-    $('imoInput').value = $('imoInput').value.replace(/[^0-9]/g, '').slice(0, 7);
-    clearError();
-    $('resultSection').style.display = 'none';
-});
+        /* Enter-Taste */
+        $('imoInput').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') checkIMO();
+        });
 
-/* ═══════════════════════════════════════════
-   Init
-═══════════════════════════════════════════ */
-createBubbles();
-updateDBStatus();
+        /* Nur Ziffern im Eingabefeld */
+        $('imoInput').addEventListener('input', function() {
+            this.value = this.value.replace(/[^0-9]/g, '').slice(0, 7);
+            clearError();
+            $('runtimeError').style.display = 'none';
+            $('resultSection').style.display = 'none';
+        });
+
+        /* Import-Panel */
+        $('updateToggle').addEventListener('click', toggleUpdatePanel);
+        $('btnImport').addEventListener('click', importData);
+
+        /* Init */
+        createBubbles();
+        updateDBStatus();
+
+    } catch(e) {
+        /* Falls DOMContentLoaded selbst scheitert */
+        showRuntimeError('Initialisierungsfehler: ' + e.message);
+    }
+});
 </script>
 </body>
 </html>
